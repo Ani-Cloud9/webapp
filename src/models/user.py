@@ -19,8 +19,8 @@ class User(db.Model):
         if not email or not password or not first_name or not last_name:
             raise ValueError("All fields are required")
         
-        if len(password) < 8:
-            raise ValueError("Password must be at least 8 characters long")
+        #if len(password) < 8:
+        #    raise ValueError("Password must be at least 8 characters long")
         
         if len(first_name.strip()) == 0 or len(last_name.strip()) == 0:
             raise ValueError("First name and last name cannot be empty")
@@ -41,8 +41,8 @@ class User(db.Model):
         return bcrypt.check_password_hash(self.password_hash, password)
     
     def set_password(self, password):
-        if len(password) < 8:
-            raise ValueError("Password must be at least 8 characters long")
+        #if len(password) < 8:
+        #   raise ValueError("Password must be at least 8 characters long")
         self.password_hash = bcrypt.generate_password_hash(password).decode('utf-8')
         self.account_updated = datetime.now(timezone.utc)
     
