@@ -67,6 +67,7 @@ python app.py
 ```
 ## API Endpoints
 
+GET /healthz - Health endpoint
 POST /v1/user - Create user (email, password, first_name, last_name)
 GET /v1/user/self - Get user info (Basic Auth required)
 PUT /v1/user/self - Update user (Basic Auth required)

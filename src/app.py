@@ -1,5 +1,5 @@
 import os
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
 from dotenv import load_dotenv
 from models import init_app, db
 from models.user import User
@@ -39,6 +39,17 @@ def create_app():
     @app.errorhandler(404)
     def not_found(e):
         return jsonify({'error': 'Resource not found'}), 404
+    
+    @app.route('/healthz', methods=['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS'])
+    def health_check():
+        if request.method != 'GET':
+            return '', 405
+    
+        if request.get_data() or request.args:
+            return '', 400
+    
+        return '', 200
+
     
     return app
 
