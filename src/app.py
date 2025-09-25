@@ -25,6 +25,34 @@ def create_app():
         except Exception as e:
             print(f"Database setup failed: {e}")
             raise e
+    
+    @app.before_request
+    def restrict_methods():
+        import re
+        
+        allowed_methods = {
+            '/healthz': ['GET'],
+            '/v1/user': ['POST'],
+            '/v1/user/self': ['GET', 'PUT']
+        }
+        
+        path = request.path
+        method = request.method
+
+        if path in allowed_methods and method not in allowed_methods[path]:
+            return '', 405
+        
+        user_id_pattern = re.match(r'^/v1/user/(\d+)$', path)
+        if user_id_pattern and method not in ['GET', 'PUT']:
+            return '', 405
+        
+        product_id_pattern = re.match(r'^/v1/product/(\d+)$', path)
+        if product_id_pattern and method not in ['GET', 'PUT', 'PATCH', 'DELETE']:
+            return '', 405
+        
+        product_base_pattern = re.match(r'^/v1/product$', path)
+        if product_base_pattern and method not in ['POST']:
+            return '', 405
         
     from routes.user_routes import register_user_routes
     from routes.product_routes import register_product_routes
