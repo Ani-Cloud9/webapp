@@ -12,7 +12,7 @@ def register_product_routes(app):
     @handle_database_error
     def create_product():
         data = request.get_json()
-        
+        if data.get('quantity', 0) > 100: return jsonify({'error': 'Quantity cannot exceed 100'}), 400
         try:
             product = Product(
                 name=data['name'],
@@ -53,6 +53,9 @@ def register_product_routes(app):
             return jsonify({'error': 'Forbidden'}), 403
         
         data = request.get_json()
+
+        if 'quantity' in data and data['quantity'] > 100: return jsonify({'error': 'Quantity cannot exceed 100'}), 400
+
         
         try:
             product.update_product(**data)
@@ -75,6 +78,8 @@ def register_product_routes(app):
             return jsonify({'error': 'Forbidden'}), 403
         
         data = request.get_json()
+
+        if 'quantity' in data and data['quantity'] > 100: return jsonify({'error': 'Quantity cannot exceed 100'}), 400
         
         try:
             product.update_product(**data)
