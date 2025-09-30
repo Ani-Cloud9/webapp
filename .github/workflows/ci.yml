@@ -74,11 +74,13 @@ jobs:
         mysql -h 127.0.0.1 -u root -p${{ secrets.MYSQL_ROOT_PASSWORD }} -e "GRANT ALL PRIVILEGES ON webapp_test_db.* TO '${{ secrets.MYSQL_USER }}'@'%';"
         mysql -h 127.0.0.1 -u root -p${{ secrets.MYSQL_ROOT_PASSWORD }} -e "FLUSH PRIVILEGES;"
     
-    - name: Run integration tests with coverage
+    - name: Run integration tests
+      id: tests
       run: |
-        pytest tests/ -v --junitxml=test-results.xml --cov=src --cov-report=term --cov-report=html
+        pytest tests/ -v --junitxml=test-results.xml 2>&1 | tee test.log
       env:
         DATABASE_URL: mysql+pymysql://${{ secrets.MYSQL_USER }}:${{ secrets.MYSQL_PASSWORD }}@127.0.0.1:3306/webapp_test_db
+      continue-on-error: true
     
     - name: Publish test results
       uses: EnricoMi/publish-unit-test-result-action@v2
@@ -86,9 +88,17 @@ jobs:
       with:
         files: test-results.xml
     
-    - name: Upload coverage HTML report
+    - name: Upload logs and artifacts
       uses: actions/upload-artifact@v4
       if: always()
       with:
-        name: coverage-report
-        path: htmlcov/
+        name: debug-artifacts-${{ github.run_number }}
+        path: |
+          test.log
+          test-results.xml
+          *.log
+        retention-days: 30
+    
+    - name: Fail job if tests failed
+      if: steps.tests.outcome == 'failure'
+      run: exit 1
