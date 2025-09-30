@@ -11,3 +11,11 @@ def test_healthz_negative(client,clean_db):
 def test_healthz_paramcheck(client, clean_db):
     response=client.get('/healthz?param=value')
     assert response.status_code==400
+
+def test_response_time_reasonable(client, clean_db):
+    import time
+    start = time.time()
+    response = client.get('/healthz')
+    elapsed = time.time() - start
+    assert response.status_code == 200
+    assert elapsed < 1.0  # Under 1 second

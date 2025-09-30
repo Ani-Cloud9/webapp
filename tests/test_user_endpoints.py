@@ -239,7 +239,7 @@ def test_password_not_in_response(client, clean_db):
     assert response.status_code == 201
     assert 'password' not in response.get_json()
 
-    ##########################################################################################
+##########################################################################################
     
 
 def test_update_persistence(client, clean_db):
@@ -291,3 +291,88 @@ def test_concurrent_user_operations(client, clean_db):
     final_data = client.get(f'/v1/user/{user_id}', headers=final_auth).get_json()
     assert final_data['first_name'] == 'Final'
     assert final_data['last_name'] == 'State'   
+
+############################################################################################################################
+##### user/self testing ###########################################################################################################
+
+def test_get_user_self(client, clean_db):
+    """Test GET /v1/user/self."""
+    client.post('/v1/user', json={
+        'email': 'self@test.com',
+        'password': 'pass123',
+        'first_name': 'Self',
+        'last_name': 'Test'
+    })
+    
+    auth = create_auth_header('self@test.com', 'pass123')
+    response = client.get('/v1/user/self', headers=auth)
+    assert response.status_code == 200
+    assert response.get_json()['email'] == 'self@test.com'
+
+def test_update_user_self(client, clean_db):
+    """Test PUT /v1/user/self."""
+    client.post('/v1/user', json={
+        'email': 'self@test.com',
+        'password': 'pass123',
+        'first_name': 'Original',
+        'last_name': 'Name'
+    })
+    
+    auth = create_auth_header('self@test.com', 'pass123')
+    response = client.put('/v1/user/self', headers=auth, json={
+        'password': 'pass123',
+        'first_name': 'Updated',
+        'last_name': 'Name'
+    })
+    assert response.status_code in [200, 204]
+
+
+def test_auth_malformed_header(client, clean_db):
+    """Test malformed authorization header."""
+    # Create user first
+    client.post('/v1/user', json={
+        'email': 'test@example.com',
+        'password': 'pass123',
+        'first_name': 'Test',
+        'last_name': 'User'
+    })
+    
+    # Invalid base64
+    response = client.get('/v1/user/1', headers={'Authorization': 'Basic !!invalid!!'})
+    assert response.status_code == 401
+    
+    # Missing password (only email)
+    import base64
+    invalid_creds = base64.b64encode(b'test@example.com').decode()
+    response = client.get('/v1/user/1', headers={'Authorization': f'Basic {invalid_creds}'})
+    assert response.status_code == 401
+
+def test_concurrent_user_creation(client, clean_db):
+    """Test handling multiple simultaneous operations."""
+    import threading
+    results = []
+    
+    def create_user(email):
+        response = client.post('/v1/user', json={
+            'email': email, 'password': 'pass123',
+            'first_name': 'Test', 'last_name': 'User'
+        })
+        results.append(response.status_code)
+    
+    threads = [threading.Thread(target=create_user, args=(f'user{i}@test.com',)) for i in range(3)]
+    for t in threads: t.start()
+    for t in threads: t.join()
+    
+    assert all(code == 201 for code in results)
+
+def test_user_creation_valid_combinations(client, clean_db):
+    """Test user creation with various valid input combinations."""
+    valid_combinations = [
+        {'email': 'short@x.co', 'password': 'pass', 'first_name': 'A', 'last_name': 'B'},
+        {'email': 'long.email.address@subdomain.example.com', 'password': 'VeryLongPassword123!', 'first_name': 'VeryLongFirstName', 'last_name': 'VeryLongLastName'},
+        {'email': 'numbers123@test456.com', 'password': 'pass123', 'first_name': 'First123', 'last_name': 'Last456'}
+    ]
+    
+    for combo in valid_combinations:
+        response = client.post('/v1/user', json=combo)
+        assert response.status_code == 201

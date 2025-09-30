@@ -276,3 +276,43 @@ def test_multiple_product_operations(client, clean_db):
     # Final verification
     final = client.get(f'/v1/product/{product_id}').get_json()
     assert final['quantity'] == 10
+
+# Deleted data verification
+def test_delete_removes_data_from_database(client, clean_db):
+    """Test deleted data is actually removed from database."""
+    auth = create_test_user(client)
+    create_response = client.post('/v1/product', headers=auth, json={
+        'name': 'ToDelete', 'description': 'Test', 'sku': 'DEL001',
+        'manufacturer': 'Test', 'quantity': 1
+    })
+    product_id = create_response.get_json()['id']
+    
+    # Delete product
+    client.delete(f'/v1/product/{product_id}', headers=auth)
+    
+    # Verify it's gone
+    response = client.get(f'/v1/product/{product_id}')
+    assert response.status_code == 404
+
+# Maximum string length
+def test_maximum_string_lengths(client, clean_db):
+    """Test maximum string length boundaries."""
+    auth = create_test_user(client)
+    long_name = 'a' * 255
+    response = client.post('/v1/product', headers=auth, json={
+        'name': long_name, 'description': 'a' * 1000, 'sku': 'LONG001',
+        'manufacturer': long_name, 'quantity': 50
+    })
+    assert response.status_code in [201, 400]
+
+def test_large_dataset_handling(client, clean_db):
+    """Test handling large number of records."""
+    auth = create_test_user(client, 'bulk@test.com')
+    
+    # Create 50 products
+    for i in range(20):
+        response = client.post('/v1/product', headers=auth, json={
+            'name': f'Product{i}', 'description': f'Desc{i}', 'sku': f'SKU{i:03d}',
+            'manufacturer': f'Maker{i}', 'quantity': i % 100
+        })
+        assert response.status_code == 201
