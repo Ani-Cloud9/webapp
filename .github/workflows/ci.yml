@@ -74,9 +74,9 @@ jobs:
         mysql -h 127.0.0.1 -u root -p${{ secrets.MYSQL_ROOT_PASSWORD }} -e "GRANT ALL PRIVILEGES ON webapp_test_db.* TO '${{ secrets.MYSQL_USER }}'@'%';"
         mysql -h 127.0.0.1 -u root -p${{ secrets.MYSQL_ROOT_PASSWORD }} -e "FLUSH PRIVILEGES;"
     
-    - name: Run integration tests
+    - name: Run integration tests with coverage
       run: |
-        pytest tests/ -v --junitxml=test-results.xml
+        pytest tests/ -v --junitxml=test-results.xml --cov=src --cov-report=term --cov-report=html
       env:
         DATABASE_URL: mysql+pymysql://${{ secrets.MYSQL_USER }}:${{ secrets.MYSQL_PASSWORD }}@127.0.0.1:3306/webapp_test_db
     
@@ -85,3 +85,10 @@ jobs:
       if: always()
       with:
         files: test-results.xml
+    
+    - name: Upload coverage HTML report
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: coverage-report
+        path: htmlcov/
