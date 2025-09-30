@@ -38,6 +38,7 @@ def clean_db(app):
         # Clean up data before each test
         db.session.execute(db.text('SET FOREIGN_KEY_CHECKS = 0'))
         db.session.execute(db.text('TRUNCATE TABLE products'))
+        db.session.execute(db.text('TRUNCATE TABLE health_checks'))  
         db.session.execute(db.text('TRUNCATE TABLE users'))
         db.session.execute(db.text('SET FOREIGN_KEY_CHECKS = 1'))
         db.session.commit()
