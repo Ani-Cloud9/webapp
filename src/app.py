@@ -4,6 +4,8 @@ from dotenv import load_dotenv
 from models import init_app, db
 from models.user import User
 from models.product import Product
+from models.health_check import HealthCheck  
+
 
 load_dotenv()
 
@@ -76,7 +78,14 @@ def create_app():
         if request.get_data() or request.args:
             return '', 400
     
-        return '', 200
+        try:
+            check = HealthCheck()
+            db.session.add(check)
+            db.session.commit()
+            return '', 200, {'Cache-Control': 'no-cache'}
+        except Exception as e:
+            db.session.rollback()
+            return '', 503
 
     
     return app
