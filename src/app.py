@@ -90,6 +90,7 @@ def create_app():
     
     return app
 
+
 if __name__ == '__main__':
     app = create_app()
     port = int(os.getenv('FLASK_PORT', 8080))
