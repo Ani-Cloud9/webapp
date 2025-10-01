@@ -2,9 +2,11 @@ name: Integration Tests CI
 
 on:
   push:
-    branches: ['**']
+    branches:
+      - '**'
   pull_request:
-    branches: [main]
+    branches:
+      - '**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -108,4 +110,4 @@ jobs:
     - name: Fail job if tests failed
       if: steps.tests.outcome == 'failure'
       run: exit 1
-      
+
