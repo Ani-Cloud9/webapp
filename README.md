@@ -100,3 +100,4 @@ pytest tests/test_product_endpoints.py -v   # Product management tests
 pip install pytest-xdist
 pytest tests/ -n auto -v
 ``` 
+
