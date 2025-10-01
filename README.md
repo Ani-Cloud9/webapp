@@ -83,6 +83,17 @@ python app.py
 - PATCH /v1/product/{id} - Partial update (owner only)
 - DELETE /v1/product/{id} - Delete product (owner only)
 
+### ENVIRONMENT CONFIG
+# Copy environment templates
+cp .env.example .env
+cp .env.test.example .env.test
+
+# IMPORTANT: Edit both .env files with your actual values
+# Replace all "your_*_here" placeholders with real values:
+# - Set database passwords (must match docker-compose.yml variables)
+# - Set SECRET_KEY to a secure random string
+# - Use the same database credentials in both files
+
 ## Testing
 ``` bash
 # Run all integration tests (43 comprehensive tests)

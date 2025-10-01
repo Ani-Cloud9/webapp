@@ -7,6 +7,7 @@ __pycache__/
 .env
 .env.test
 
+
 # Database
 mysql_data/
 
