@@ -1,13 +1,38 @@
+# version: '3.8'
+# services:
+#   mysql:
+#     image: mysql:8.0
+#     container_name: webapp-mysql
+#     environment:
+#       MYSQL_ROOT_PASSWORD: rootpassword123
+#       MYSQL_DATABASE: webapp_db
+#       MYSQL_USER: webapp_user
+#       MYSQL_PASSWORD: webapppassword123
+#     ports:
+#       - "3306:3306"
+#     volumes:
+#       - webapp_mysql_data:/var/lib/mysql
+#       - ./init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql
+#     command: --default-authentication-plugin=mysql_native_password
+#     healthcheck:
+#       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+#       timeout: 20s
+#       retries: 10
+#     restart: unless-stopped
+
+# volumes:
+#   webapp_mysql_data:
+
 version: '3.8'
 services:
   mysql:
     image: mysql:8.0
     container_name: webapp-mysql
     environment:
-      MYSQL_ROOT_PASSWORD: rootpassword123
-      MYSQL_DATABASE: webapp_db
-      MYSQL_USER: webapp_user
-      MYSQL_PASSWORD: webapppassword123
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
     ports:
       - "3306:3306"
     volumes:

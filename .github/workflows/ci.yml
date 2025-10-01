@@ -6,7 +6,7 @@ on:
       - '**'
   pull_request:
     branches:
-      - '**'
+      - main
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -81,13 +81,22 @@ jobs:
         mysql -h 127.0.0.1 -u root -p${{ secrets.MYSQL_ROOT_PASSWORD }} -e "CREATE DATABASE IF NOT EXISTS webapp_test_db;"
         mysql -h 127.0.0.1 -u root -p${{ secrets.MYSQL_ROOT_PASSWORD }} -e "GRANT ALL PRIVILEGES ON webapp_test_db.* TO '${{ secrets.MYSQL_USER }}'@'%';"
         mysql -h 127.0.0.1 -u root -p${{ secrets.MYSQL_ROOT_PASSWORD }} -e "FLUSH PRIVILEGES;"
+
+    - name: Create test environment file
+      run: |
+        cat > .env.test << EOF
+        DATABASE_URL=mysql+pymysql://${{ secrets.MYSQL_USER }}:${{ secrets.MYSQL_PASSWORD }}@127.0.0.1:3306/webapp_test_db
+        FLASK_ENV=testing
+        FLASK_DEBUG=True
+        FLASK_PORT=8080
+        SECRET_KEY=${{ secrets.SECRET_KEY }}
+        BCRYPT_LOG_ROUNDS=4
+        EOF
     
     - name: Run integration tests
       id: tests
       run: |
         pytest tests/ -v --junitxml=test-results.xml 2>&1 | tee test.log
-      env:
-        DATABASE_URL: mysql+pymysql://${{ secrets.MYSQL_USER }}:${{ secrets.MYSQL_PASSWORD }}@127.0.0.1:3306/webapp_test_db
       continue-on-error: true
     
     - name: Publish test results
@@ -110,6 +119,3 @@ jobs:
     - name: Fail job if tests failed
       if: steps.tests.outcome == 'failure'
       run: exit 1
-
-      
-
