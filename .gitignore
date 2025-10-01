@@ -5,6 +5,7 @@ __pycache__/
 
 # Environment Variables
 .env
+.env.test
 
 # Database
 mysql_data/
