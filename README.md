@@ -90,9 +90,14 @@ cp .env.test.example .env.test
 
 # IMPORTANT: Edit both .env files with your actual values
 # Replace all "your_*_here" placeholders with real values:
-# - Set database passwords (must match docker-compose.yml variables)
+# - Set all MYSQL_* variables consistently
 # - Set SECRET_KEY to a secure random string
-# - Use the same database credentials in both files
+# - Ensure MYSQL_TEST_DATABASE is set for testing
+
+# Required environment variables:
+# MYSQL_HOST, MYSQL_PORT, MYSQL_ROOT_USER, MYSQL_ROOT_PASSWORD
+# MYSQL_DATABASE, MYSQL_TEST_DATABASE, MYSQL_USER, MYSQL_PASSWORD
+# DATABASE_URL, SECRET_KEY, FLASK_ENV, FLASK_DEBUG, FLASK_PORT, BCRYPT_LOG_ROUNDS
 
 ## Testing
 ``` bash
