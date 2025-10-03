@@ -6,7 +6,7 @@ class User(db.Model):
     __tablename__ = 'users'
     
     id = db.Column(db.Integer, primary_key=True)
-    email = db.Column(db.String(255), unique=True, nullable=False, index=True)
+    username = db.Column(db.String(255), unique=True, nullable=False, index=True)
     password_hash = db.Column(db.String(128), nullable=False)
     first_name = db.Column(db.String(100), nullable=False)
     last_name = db.Column(db.String(100), nullable=False)
@@ -15,19 +15,17 @@ class User(db.Model):
     
     products = db.relationship('Product', backref='owner', lazy=True, cascade='all, delete-orphan')
     
-    def __init__(self, email, password, first_name, last_name):
-        if not email or not password or not first_name or not last_name:
+    def __init__(self, username, password, first_name, last_name):
+        if not username or not password or not first_name or not last_name:
             raise ValueError("All fields are required")
         
-        #if len(password) < 8:
-        #    raise ValueError("Password must be at least 8 characters long")
-        
+            
         if len(first_name.strip()) == 0 or len(last_name.strip()) == 0:
             raise ValueError("First name and last name cannot be empty")
         
         try:
-            validated = validate_email(email, check_deliverability=False)
-            self.email = validated.email.lower()
+            validated = validate_email(username, check_deliverability=False)
+            self.username = validated.email.lower()
         except EmailNotValidError:
             raise ValueError("Invalid email format")
         
@@ -41,8 +39,6 @@ class User(db.Model):
         return bcrypt.check_password_hash(self.password_hash, password)
     
     def set_password(self, password):
-        #if len(password) < 8:
-        #   raise ValueError("Password must be at least 8 characters long")
         self.password_hash = bcrypt.generate_password_hash(password).decode('utf-8')
         self.account_updated = datetime.now(timezone.utc)
     
@@ -65,7 +61,7 @@ class User(db.Model):
     def to_dict(self):
         return {
             'id': self.id,
-            'email': self.email,
+            'username': self.username,
             'first_name': self.first_name,
             'last_name': self.last_name,
             'account_created': self.account_created.isoformat(),
@@ -73,4 +69,4 @@ class User(db.Model):
         }
     
     def __repr__(self):
-        return f'<User {self.email}>'
+        return f'<User {self.username}>'
