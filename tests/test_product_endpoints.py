@@ -38,7 +38,7 @@ def test_get_product_success(client, clean_db):
     product_id = create_response.get_json()['id']
     
     response = client.get(f'/v1/product/{product_id}')
-    assert response.status_code == 400
+    assert response.status_code == 200
     assert response.get_json()['name'] == 'Laptop'
 
 def test_update_product_full(client, clean_db):
