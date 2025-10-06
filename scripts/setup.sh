@@ -158,7 +158,6 @@ deploy_application() {
         log "Extracting from ZIP: $APP_SOURCE"
         unzip -o "$APP_SOURCE" -d "$APP_DIR/" >> "$LOG_FILE" 2>&1
         
-        # Verify extraction by checking if key files exist
         if [ ! -f "$APP_DIR/requirements.txt" ]; then
             error "Extraction failed - requirements.txt not found"
         fi
@@ -290,6 +289,81 @@ EOF
 }
 
 #------------------------------------------------------------------------------
+# CREATE SYSTEMD SERVICE
+#------------------------------------------------------------------------------
+create_systemd_service() {
+    log "Creating systemd service..."
+    
+    cat > /etc/systemd/system/csye6225.service << EOF
+[Unit]
+Description=CSYE6225 Cloud-Native Web Application
+After=network.target mysql.service
+Requires=mysql.service
+
+[Service]
+Type=simple
+User=${APP_USER}
+Group=${APP_GROUP}
+WorkingDirectory=${APP_DIR}/src
+Environment="PATH=${APP_DIR}/venv/bin"
+EnvironmentFile=${APP_DIR}/.env
+ExecStart=${APP_DIR}/venv/bin/python app.py
+Restart=on-failure
+RestartSec=10
+StandardOutput=append:${APP_DIR}/logs/app.log
+StandardError=append:${APP_DIR}/logs/error.log
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+    [ -f /etc/systemd/system/csye6225.service ] || error "Failed to create service file"
+    
+    chmod 644 /etc/systemd/system/csye6225.service
+    
+    log "Systemd service created"
+}
+
+#------------------------------------------------------------------------------
+# START APPLICATION SERVICE
+#------------------------------------------------------------------------------
+start_application() {
+    log "Starting application service..."
+    
+    systemctl daemon-reload || error "Failed to reload systemd"
+    
+    systemctl enable csye6225.service || error "Failed to enable service"
+    
+    systemctl start csye6225.service || error "Failed to start service"
+    
+    sleep 5
+    
+    if systemctl is-active --quiet csye6225.service; then
+        log "Application service started successfully"
+    else
+        error "Application service failed to start. Check logs: journalctl -u csye6225.service"
+    fi
+}
+
+#------------------------------------------------------------------------------
+# VERIFY APPLICATION
+#------------------------------------------------------------------------------
+verify_application() {
+    log "Verifying application health..."
+    
+    sleep 3
+    
+    if curl -f -s http://localhost:8080/healthz > /dev/null 2>&1; then
+        log "Application health check passed"
+        return 0
+    else
+        log "WARNING: Health check failed. Application may still be initializing."
+        log "Check status: systemctl status csye6225.service"
+        return 1
+    fi
+}
+
+#------------------------------------------------------------------------------
 # SAVE CREDENTIALS
 #------------------------------------------------------------------------------
 save_credentials() {
@@ -332,17 +406,26 @@ print_summary() {
     echo "  Application Directory: $APP_DIR"
     echo "  Application User: $APP_USER"
     echo "  Database: $DB_NAME"
+    echo "  Service: csye6225.service"
     echo "  Credentials: /root/.csye6225_credentials"
     echo "  Log File: $LOG_FILE"
     echo ""
-    echo "Start Application:"
-    echo "  cd $APP_DIR/src"
-    echo "  sudo -u $APP_USER $APP_DIR/venv/bin/python app.py"
+    echo "Application Status:"
+    systemctl status csye6225.service --no-pager -l || true
+    echo ""
+    echo "Service Management:"
+    echo "  Status:  systemctl status csye6225.service"
+    echo "  Stop:    systemctl stop csye6225.service"
+    echo "  Start:   systemctl start csye6225.service"
+    echo "  Restart: systemctl restart csye6225.service"
+    echo "  Logs:    journalctl -u csye6225.service -f"
     echo ""
     echo "Test Application:"
     echo "  curl http://localhost:8080/healthz"
     echo ""
-    echo "Note: Database tables will be created automatically on first app start"
+    echo "Application Logs:"
+    echo "  stdout: $APP_DIR/logs/app.log"
+    echo "  stderr: $APP_DIR/logs/error.log"
     echo ""
     echo "=========================================================================="
 }
@@ -370,7 +453,10 @@ main() {
     set_permissions
     create_env_file
     create_gitignore
+    create_systemd_service
+    start_application
     save_credentials
+    verify_application
     print_summary
 }
 
