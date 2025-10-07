@@ -1,11 +1,5 @@
 #!/bin/bash
 
-if [ -f "$0" ] && file "$0" 2>/dev/null | grep -q "CRLF"; then
-    sed -i 's/\r$//' "$0" 2>/dev/null || tr -d '\r' < "$0" > "$0.tmp" && mv "$0.tmp" "$0"
-    chmod +x "$0"
-    exec "$0" "$@"
-fi
-
 set -euo pipefail
 
 APP_USER="${APP_USER:-csye6225}"
