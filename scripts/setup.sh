@@ -1,7 +1,6 @@
 #!/bin/bash
 
 if [ -f "$0" ] && file "$0" 2>/dev/null | grep -q "CRLF"; then
-    echo "Detecting Windows line endings, converting to Unix format..."
     sed -i 's/\r$//' "$0" 2>/dev/null || tr -d '\r' < "$0" > "$0.tmp" && mv "$0.tmp" "$0"
     chmod +x "$0"
     exec "$0" "$@"
@@ -17,10 +16,17 @@ DB_USER="${DB_USER:-webapp_user}"
 DB_PASSWORD="${DB_PASSWORD:-$(openssl rand -hex 16)}"
 APP_SOURCE="${APP_SOURCE:-}"
 LOG_FILE="${LOG_FILE:-/var/log/csye6225_setup.log}"
+MYSQL_TEMP_CNF="/tmp/mysql_setup_$$.cnf"
+DB_SETUP_SQL="/tmp/db_setup_$$.sql"
 
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1" | tee -a "$LOG_FILE"; }
-error() { log "ERROR: $1"; exit 1; }
+error() { 
+    log "ERROR: $1"
+    rm -f "$MYSQL_TEMP_CNF" "$DB_SETUP_SQL" 2>/dev/null || true
+    exit 1
+}
 
+trap 'rm -f "$MYSQL_TEMP_CNF" "$DB_SETUP_SQL" 2>/dev/null || true' EXIT
 trap 'error "Script failed at line ${LINENO}"' ERR
 
 check_root() {
@@ -72,17 +78,25 @@ install_python() {
 setup_database() {
     log "Setting up database..."
     
-    mysql -e "CREATE DATABASE IF NOT EXISTS ${DB_NAME} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;" 2>> "$LOG_FILE" || error "Failed to create database"
+    cat > "$DB_SETUP_SQL" << EOF
+CREATE DATABASE IF NOT EXISTS ${DB_NAME} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+DROP USER IF EXISTS '${DB_USER}'@'localhost';
+CREATE USER '${DB_USER}'@'localhost' IDENTIFIED BY '${DB_PASSWORD}';
+GRANT ALL PRIVILEGES ON ${DB_NAME}.* TO '${DB_USER}'@'localhost';
+FLUSH PRIVILEGES;
+EOF
+    chmod 600 "$DB_SETUP_SQL"
     
-    mysql -e "DROP USER IF EXISTS '${DB_USER}'@'localhost';" 2>> "$LOG_FILE" || true
+    mysql < "$DB_SETUP_SQL" 2>> "$LOG_FILE" || error "Failed to setup database"
     
-    mysql -e "CREATE USER '${DB_USER}'@'localhost' IDENTIFIED BY '${DB_PASSWORD}';" 2>> "$LOG_FILE" || error "Failed to create user"
+    cat > "$MYSQL_TEMP_CNF" << EOF
+[client]
+user=${DB_USER}
+password=${DB_PASSWORD}
+EOF
+    chmod 600 "$MYSQL_TEMP_CNF"
     
-    mysql -e "GRANT ALL PRIVILEGES ON ${DB_NAME}.* TO '${DB_USER}'@'localhost';" 2>> "$LOG_FILE" || error "Failed to grant privileges"
-    
-    mysql -e "FLUSH PRIVILEGES;" 2>> "$LOG_FILE" || error "Failed to flush privileges"
-    
-    mysql --user="${DB_USER}" --password="${DB_PASSWORD}" -e "USE ${DB_NAME};" 2>> "$LOG_FILE" || error "Database connection test failed"
+    mysql --defaults-extra-file="$MYSQL_TEMP_CNF" -e "USE ${DB_NAME};" 2>> "$LOG_FILE" || error "Database connection test failed"
     
     log "Database configured"
 }
@@ -98,6 +112,34 @@ create_app_user() {
     log "User created: $APP_USER"
 }
 
+detect_and_fix_zip_structure() {
+    local extract_dir="$1"
+    
+    if [ ! -f "$extract_dir/requirements.txt" ] && [ ! -d "$extract_dir/src" ]; then
+        log "Detecting nested zip structure..."
+        
+        local subdirs=($(find "$extract_dir" -mindepth 1 -maxdepth 1 -type d))
+        
+        if [ ${#subdirs[@]} -eq 1 ]; then
+            local nested_dir="${subdirs[0]}"
+            log "Found nested directory: $(basename "$nested_dir")"
+            
+            if [ -f "$nested_dir/requirements.txt" ] || [ -d "$nested_dir/src" ]; then
+                log "Moving contents up one level..."
+                mv "$nested_dir"/* "$extract_dir/" 2>/dev/null || true
+                mv "$nested_dir"/.* "$extract_dir/" 2>/dev/null || true
+                rmdir "$nested_dir" 2>/dev/null || true
+                log "Zip structure corrected"
+                return 0
+            fi
+        fi
+        
+        error "Invalid zip structure: requirements.txt or src/ not found"
+    fi
+    
+    log "Zip structure valid"
+}
+
 deploy_application() {
     log "Deploying application..."
     mkdir -p "$APP_DIR"/{logs,tmp,config} || error "Failed to create directories"
@@ -109,8 +151,19 @@ deploy_application() {
     
     if [[ "$APP_SOURCE" == *.zip ]]; then
         [ -f "$APP_SOURCE" ] || error "ZIP file not found: $APP_SOURCE"
-        unzip -o "$APP_SOURCE" -d "$APP_DIR/" >> "$LOG_FILE" 2>&1
-        [ -f "$APP_DIR/requirements.txt" ] || error "requirements.txt not found in zip root"
+        
+        local temp_extract="/tmp/app_extract_$$"
+        mkdir -p "$temp_extract"
+        
+        unzip -q "$APP_SOURCE" -d "$temp_extract" >> "$LOG_FILE" 2>&1 || error "Failed to extract zip"
+        
+        detect_and_fix_zip_structure "$temp_extract"
+        
+        rsync -a "$temp_extract"/ "$APP_DIR/" >> "$LOG_FILE" 2>&1 || error "Failed to copy extracted files"
+        rm -rf "$temp_extract"
+        
+        [ -f "$APP_DIR/requirements.txt" ] || error "requirements.txt not found after deployment"
+        
     elif [ -d "$APP_SOURCE" ]; then
         rsync -a "$APP_SOURCE"/ "$APP_DIR/" >> "$LOG_FILE" 2>&1 || error "Failed to copy files"
     else
