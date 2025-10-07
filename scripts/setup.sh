@@ -2,11 +2,13 @@
 
 set -euo pipefail
 
+RANDOM_SUFFIX=$(openssl rand -hex 4)
+
 APP_USER="${APP_USER:-csye6225}"
 APP_GROUP="${APP_GROUP:-csye6225}"
 APP_DIR="${APP_DIR:-/opt/csye6225}"
-DB_NAME="${DB_NAME:-webapp_db}"
-DB_USER="${DB_USER:-webapp_user}"
+DB_NAME="${DB_NAME:-webapp_db_${RANDOM_SUFFIX}}"
+DB_USER="${DB_USER:-webapp_user_${RANDOM_SUFFIX}}"
 DB_PASSWORD="${DB_PASSWORD:-$(openssl rand -hex 16)}"
 APP_SOURCE="${APP_SOURCE:-}"
 LOG_FILE="${LOG_FILE:-/var/log/csye6225_setup.log}"
@@ -70,7 +72,7 @@ install_python() {
 }
 
 setup_database() {
-    log "Setting up database..."
+    log "Setting up database with randomized credentials..."
     
     cat > "$DB_SETUP_SQL" << EOF
 CREATE DATABASE IF NOT EXISTS ${DB_NAME} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -92,7 +94,8 @@ EOF
     
     mysql --defaults-extra-file="$MYSQL_TEMP_CNF" -e "USE ${DB_NAME};" 2>> "$LOG_FILE" || error "Database connection test failed"
     
-    log "Database configured"
+    log "Database configured: ${DB_NAME}"
+    log "Database user created: ${DB_USER}"
 }
 
 create_app_user() {
@@ -289,6 +292,7 @@ User: ${DB_USER}
 Password: ${DB_PASSWORD}
 Directory: ${APP_DIR}
 App User: ${APP_USER}
+Random Suffix: ${RANDOM_SUFFIX}
 EOF
     chmod 600 "/root/.csye6225_credentials"
     log "Credentials saved to /root/.csye6225_credentials"
@@ -301,6 +305,7 @@ print_summary() {
     echo "=========================================================================="
     echo "Application: $APP_DIR"
     echo "Database: $DB_NAME"
+    echo "Database User: $DB_USER"
     echo "Service: csye6225.service"
     echo "Credentials: /root/.csye6225_credentials"
     echo "Log: $LOG_FILE"
@@ -315,7 +320,7 @@ print_summary() {
 main() {
     touch "$LOG_FILE"
     chmod 644 "$LOG_FILE"
-    log "Setup started"
+    log "Setup started with random suffix: ${RANDOM_SUFFIX}"
     check_root
     update_system
     install_base_utilities
