@@ -8,7 +8,7 @@ def create_auth_header(email, password):
 
 def create_test_user(client, email="user@test.com", password="pass123"):
     """Helper to create authenticated user."""
-    client.post('/v1/user', json={'email': email, 'password': password, 'first_name': 'Test', 'last_name': 'User'})
+    client.post('/v1/user', json={'username': email, 'password': password, 'first_name': 'Test', 'last_name': 'User'})
     return create_auth_header(email, password)
 
 # =================================================================

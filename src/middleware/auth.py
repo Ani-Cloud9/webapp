@@ -23,16 +23,16 @@ def require_auth(f):
             if ':' not in decoded:
                 return jsonify({'error': 'Invalid authorization format'}), 401
                 
-            email, password = decoded.split(':', 1)
+            username, password = decoded.split(':', 1)
             
-            if not email or not password:
-                return jsonify({'error': 'Email and password required'}), 401
+            if not username or not password:
+                return jsonify({'error': 'Username and password required'}), 401
             
         except (ValueError, TypeError, UnicodeDecodeError) as e:
             current_app.logger.warning(f"Auth header parsing error: {str(e)}")
             return jsonify({'error': 'Invalid authorization header format'}), 401
         
-        user = User.query.filter_by(email=email.lower()).first()
+        user = User.query.filter_by(username=username.lower()).first()
         if not user or not user.check_password(password):
             return jsonify({'error': 'Invalid credentials'}), 401
         

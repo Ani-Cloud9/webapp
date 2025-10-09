@@ -7,14 +7,14 @@ from utils.error_handlers import handle_database_error, validate_json_request
 def register_user_routes(app):
     
     @app.route('/v1/user', methods=['POST'])
-    @validate_json_request(['email', 'password', 'first_name', 'last_name'])
+    @validate_json_request(['username', 'password', 'first_name', 'last_name'])
     @handle_database_error
     def create_user():
         data = request.get_json()
         
         try:
             user = User(
-                email=data['email'],
+                username=data['username'],
                 password=data['password'],
                 first_name=data['first_name'],
                 last_name=data['last_name']
