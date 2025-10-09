@@ -142,14 +142,19 @@ deploy_application() {
     mkdir -p "$APP_DIR"/{logs,tmp,config} || error "Failed to create directories"
     
     if [ -z "$APP_SOURCE" ]; then
-        log "WARNING: APP_SOURCE not set"
-        return 0
+        if [ -f "$(pwd)/app.zip" ]; then
+            APP_SOURCE="$(pwd)/app.zip"
+            log "Found app.zip in current directory: $APP_SOURCE"
+        else
+            log "WARNING: APP_SOURCE not set and app.zip not found in current directory"
+            return 0
+        fi
     fi
     
     if [[ "$APP_SOURCE" == *.zip ]]; then
         [ -f "$APP_SOURCE" ] || error "ZIP file not found: $APP_SOURCE"
         
-        local temp_extract="/tmp/app_extract_$$"
+        local temp_extract="/tmp/app_extract_$"
         mkdir -p "$temp_extract"
         
         unzip -q "$APP_SOURCE" -d "$temp_extract" >> "$LOG_FILE" 2>&1 || error "Failed to extract zip"
@@ -304,16 +309,15 @@ print_summary() {
     log "SETUP COMPLETED"
     echo "=========================================================================="
     echo "Application: $APP_DIR"
-    echo "Database: $DB_NAME"
-    echo "Database User: $DB_USER"
     echo "Service: csye6225.service"
-    echo "Credentials: /root/.csye6225_credentials"
+    echo "Credentials File: /root/.csye6225_credentials"
     echo "Log: $LOG_FILE"
     echo ""
     echo "Commands:"
     echo "  systemctl status csye6225.service"
     echo "  journalctl -u csye6225.service -f"
     echo "  curl http://localhost:8080/healthz"
+    echo "  cat /root/.csye6225_credentials  # View database credentials"
     echo "=========================================================================="
 }
 
