@@ -94,8 +94,7 @@ EOF
     
     mysql --defaults-extra-file="$MYSQL_TEMP_CNF" -e "USE ${DB_NAME};" 2>> "$LOG_FILE" || error "Database connection test failed"
     
-    log "Database configured: ${DB_NAME}"
-    log "Database user created: ${DB_USER}"
+    log "Database configured successfully"
 }
 
 create_app_user() {
