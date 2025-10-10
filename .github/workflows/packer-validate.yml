@@ -1,0 +1,49 @@
+name: Packer Validate
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'packer/**'
+      - 'scripts/setup.sh'
+      - '.github/workflows/packer-validate.yml'
+
+jobs:
+  packer-validate:
+    name: Validate Packer Template
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Packer
+        uses: hashicorp/setup-packer@main
+        with:
+          version: "latest"
+      
+      - name: Initialize Packer
+        working-directory: packer
+        run: packer init .
+      
+      - name: Check Packer formatting
+        working-directory: packer
+        run: |
+          packer fmt -check=true aws-ubuntu.pkr.hcl
+          if [ $? -ne 0 ]; then
+            echo "Packer template is not formatted correctly"
+            echo "Run 'packer fmt aws-ubuntu.pkr.hcl' to fix formatting"
+            exit 1
+          fi
+          echo "Packer template is properly formatted"
+      
+      - name: Validate Packer template
+        working-directory: packer
+        env:
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+        run: |
+          packer validate \
+            -var "ami_users=[]" \
+            aws-ubuntu.pkr.hcl
+          echo "Packer template is valid"
