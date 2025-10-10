@@ -39,7 +39,7 @@ update_system() {
 
 install_base_utilities() {
     log "Installing base utilities..."
-    DEBIAN_FRONTEND=noninteractive apt-get install -y curl wget unzip git rsync ca-certificates >> "$LOG_FILE" 2>&1 || error "Failed to install base utilities"
+    DEBIAN_FRONTEND=noninteractive apt-get install -y curl wget unzip rsync ca-certificates >> "$LOG_FILE" 2>&1 || error "Failed to install base utilities"
     log "Base utilities installed"
 }
 
@@ -153,7 +153,7 @@ deploy_application() {
     if [[ "$APP_SOURCE" == *.zip ]]; then
         [ -f "$APP_SOURCE" ] || error "ZIP file not found: $APP_SOURCE"
         
-        local temp_extract="/tmp/app_extract_$"
+        local temp_extract="/tmp/app_extract_$$"
         mkdir -p "$temp_extract"
         
         unzip -q "$APP_SOURCE" -d "$temp_extract" >> "$LOG_FILE" 2>&1 || error "Failed to extract zip"
@@ -266,16 +266,32 @@ EOF
 }
 
 start_application() {
-    log "Starting application..."
+    log "Configuring application service..."
     systemctl daemon-reload || error "Failed to reload systemd"
     systemctl enable csye6225.service || error "Failed to enable service"
+    
+    # Check if running in Packer build mode
+    if [ -n "${PACKER_BUILD:-}" ]; then
+        log "Packer build detected - service enabled but NOT started"
+        log "Service will auto-start when EC2 instance launches"
+        return 0
+    fi
+    
+    # Normal operation - start and verify service
+    log "Starting application..."
     systemctl start csye6225.service || error "Failed to start service"
     sleep 5
     systemctl is-active --quiet csye6225.service || error "Service not running"
-    log "Application started"
+    log "Application started successfully"
 }
 
 verify_application() {
+    # Skip health check in Packer build mode
+    if [ -n "${PACKER_BUILD:-}" ]; then
+        log "Packer build mode - skipping health check"
+        return 0
+    fi
+    
     log "Verifying application..."
     sleep 5
     for i in {1..10}; do
@@ -290,6 +306,12 @@ verify_application() {
 }
 
 save_credentials() {
+    # Skip credential saving in Packer build mode
+    if [ -n "${PACKER_BUILD:-}" ]; then
+        log "Packer build mode - skipping credential file creation"
+        return 0
+    fi
+    
     cat > "/root/.csye6225_credentials" << EOF
 Database: ${DB_NAME}
 User: ${DB_USER}
@@ -303,6 +325,21 @@ EOF
 }
 
 print_summary() {
+    if [ -n "${PACKER_BUILD:-}" ]; then
+        echo ""
+        echo "=========================================================================="
+        log "PACKER BUILD COMPLETED"
+        echo "=========================================================================="
+        echo "Application: $APP_DIR"
+        echo "Service: csye6225.service (enabled, not started)"
+        echo "MySQL: Installed and enabled"
+        echo "Log: $LOG_FILE"
+        echo ""
+        echo "AMI is ready for deployment"
+        echo "=========================================================================="
+        return 0
+    fi
+    
     echo ""
     echo "=========================================================================="
     log "SETUP COMPLETED"
@@ -323,7 +360,13 @@ print_summary() {
 main() {
     touch "$LOG_FILE"
     chmod 644 "$LOG_FILE"
-    log "Setup started with random suffix: ${RANDOM_SUFFIX}"
+    
+    if [ -n "${PACKER_BUILD:-}" ]; then
+        log "Setup started in PACKER BUILD mode"
+    else
+        log "Setup started with random suffix: ${RANDOM_SUFFIX}"
+    fi
+    
     check_root
     update_system
     install_base_utilities

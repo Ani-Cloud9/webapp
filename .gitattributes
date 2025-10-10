@@ -1,0 +1,15 @@
+# Force LF line endings for shell scripts
+*.sh text eol=lf
+
+# Force LF for Python files
+*.py text eol=lf
+
+# Auto-detect other text files
+* text=auto
+
+# Explicitly declare files that are binary
+*.zip binary
+*.gz binary
+*.tar binary
+*.jpg binary
+*.png binary
