@@ -18,6 +18,12 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
       
+      - name: Create dummy app.zip for validation
+        run: |
+          zip -r app.zip src requirements.txt
+          ls -lh app.zip
+          echo "Created app.zip for Packer validation"
+      
       - name: Setup Packer
         uses: hashicorp/setup-packer@main
         with:
