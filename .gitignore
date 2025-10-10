@@ -34,3 +34,5 @@ build/
 .pytest_cache/
 .coverage
 htmlcov/
+
+Add-Content .gitignore "`n# Build artifacts`napp.zip`n*.zip"
