@@ -4,7 +4,11 @@ on:
   push:
     branches:
       - main
-
+      
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
 env:
   PYTHON_VERSION: '3.10'
   AWS_REGION: ${{ secrets.AWS_REGION }}
