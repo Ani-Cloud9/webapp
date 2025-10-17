@@ -1,0 +1,129 @@
+name: Test AMI Build (Development)
+
+on:
+  push:
+    branches:
+      - 'assignment-6-*'
+      - 'test-*'
+      - 'ami-test-*'
+  workflow_dispatch:  # Manual trigger from GitHub UI
+
+env:
+  PYTHON_VERSION: '3.10'
+  AWS_REGION: ${{ secrets.AWS_REGION }}
+
+jobs:
+  quick-tests:
+    name: Quick Integration Tests
+    runs-on: ubuntu-latest
+    
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
+          MYSQL_DATABASE: webapp_db
+          MYSQL_USER: ${{ secrets.MYSQL_USER }}
+          MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=5
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+      
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      
+      - name: Create test env
+        run: |
+          cat > .env.test << EOF
+          MYSQL_HOST=127.0.0.1
+          MYSQL_PORT=3306
+          MYSQL_ROOT_USER=root
+          MYSQL_ROOT_PASSWORD=${{ secrets.MYSQL_ROOT_PASSWORD }}
+          MYSQL_DATABASE=webapp_db
+          MYSQL_TEST_DATABASE=webapp_test_db
+          MYSQL_USER=${{ secrets.MYSQL_USER }}
+          MYSQL_PASSWORD=${{ secrets.MYSQL_PASSWORD }}
+          DATABASE_URL=mysql+pymysql://${{ secrets.MYSQL_USER }}:${{ secrets.MYSQL_PASSWORD }}@127.0.0.1:3306/webapp_test_db
+          FLASK_ENV=testing
+          TESTING=true
+          FLASK_PORT=8080
+          SECRET_KEY=${{ secrets.SECRET_KEY }}
+          BCRYPT_LOG_ROUNDS=4
+          S3_BUCKET_NAME=test-bucket
+          AWS_REGION=us-east-1
+          EOF
+      
+      - name: Setup test database
+        run: |
+          mysql -h 127.0.0.1 -u root -p${{ secrets.MYSQL_ROOT_PASSWORD }} -e "CREATE DATABASE IF NOT EXISTS webapp_test_db;"
+          mysql -h 127.0.0.1 -u root -p${{ secrets.MYSQL_ROOT_PASSWORD }} -e "GRANT ALL PRIVILEGES ON webapp_test_db.* TO '${{ secrets.MYSQL_USER }}'@'%';"
+      
+      - name: Run tests
+        run: pytest tests/ -v
+
+  build-test-ami:
+    name: Build Test AMI
+    needs: quick-tests
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Build app.zip
+        run: |
+          zip -r app.zip src requirements.txt
+          ls -lh app.zip
+      
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+      
+      - name: Setup Packer
+        uses: hashicorp/setup-packer@main
+      
+      - name: Initialize Packer
+        working-directory: packer
+        run: packer init .
+      
+      - name: Build AMI
+        working-directory: packer
+        run: |
+          packer build \
+            -var "aws_region=${{ secrets.AWS_REGION }}" \
+            aws-ubuntu.pkr.hcl
+      
+      - name: Get AMI ID
+        id: ami
+        run: |
+          AMI_ID=$(aws ec2 describe-images \
+            --owners self \
+            --filters "Name=name,Values=csye6225_*" \
+            --query 'Images | sort_by(@, &CreationDate) | [-1].ImageId' \
+            --output text)
+          echo "AMI_ID=$AMI_ID" >> $GITHUB_OUTPUT
+          echo "Built AMI: $AMI_ID"
+      
+      - name: Comment AMI ID on commit
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.repos.createCommitComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              commit_sha: context.sha,
+              body: 'Test AMI built successfully!\n\nAMI ID: `${{ steps.ami.outputs.AMI_ID }}`\n\nThis AMI was built from branch `${{ github.ref_name }}`'
+            })
