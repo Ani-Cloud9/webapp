@@ -77,14 +77,11 @@ build {
 
   # Update system packages
   provisioner "shell" {
-    environment_vars = [
-    "PACKER_BUILD=true"
-    ]
-    inline = [
-      "sudo apt-get update",
-      "sudo apt-get upgrade -y -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confold'"
-    ]
-  }
+  inline = [
+    "sudo chmod +x /tmp/setup.sh",
+    "sudo PACKER_BUILD=true APP_SOURCE=/tmp/app.zip /tmp/setup.sh"  
+  ]
+}
 
   # Copy application artifact
   provisioner "file" {
