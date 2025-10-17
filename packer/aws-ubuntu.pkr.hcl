@@ -98,7 +98,7 @@ build {
   provisioner "shell" {
     inline = [
       "sudo chmod +x /tmp/setup.sh",
-      "sudo PACKER_BUILD=true APP_SOURCE=/tmp/app.zip /tmp/setup.sh"
+      "sudo APP_SOURCE=/tmp/app.zip /tmp/setup.sh"
     ]
   }
 
