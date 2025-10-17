@@ -30,7 +30,7 @@ update_system() {
 
 install_base_utilities() {
     log "Installing base utilities..."
-    DEBIAN_FRONTEND=noninteractive apt-get install -y curl wget unzip rsync ca-certificates jq awscli >> "$LOG_FILE" 2>&1 || error "Failed to install base utilities"
+    DEBIAN_FRONTEND=noninteractive apt-get install -y curl wget unzip rsync ca-certificates >> "$LOG_FILE" 2>&1 || error "Failed to install base utilities"
     log "Base utilities installed"
 }
 
