@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
 from . import db
+from sqlalchemy.orm import relationship
+
 
 class Product(db.Model):
     __tablename__ = 'products'
@@ -13,6 +15,8 @@ class Product(db.Model):
     date_added = db.Column(db.TIMESTAMP, nullable=False, default=lambda: datetime.now(timezone.utc))
     date_last_updated = db.Column(db.TIMESTAMP, nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
     owner_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+
+    images = db.relationship('Image', backref='product', lazy=True, cascade='all, delete-orphan')
     
     def __init__(self, name, description, sku, manufacturer, quantity, owner_user_id):
         if not name or not sku or not manufacturer:
