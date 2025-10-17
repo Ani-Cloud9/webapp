@@ -35,7 +35,6 @@ variable "instance_type" {
   default = "t2.micro"
 }
 
-# Data source to automatically find the latest Ubuntu 24.04 LTS AMI
 data "amazon-ami" "ubuntu" {
   filters = {
     name                = "ubuntu/images/hvm-ssd*/ubuntu-noble-24.04-amd64-server-*"
@@ -43,7 +42,7 @@ data "amazon-ami" "ubuntu" {
     virtualization-type = "hvm"
   }
   most_recent = true
-  owners      = ["099720109477"] # Canonical's official AWS account
+  owners      = ["099720109477"]
   region      = var.aws_region
 }
 
@@ -52,7 +51,7 @@ source "amazon-ebs" "ubuntu" {
   ami_name        = "csye6225_${formatdate("YYYY_MM_DD_hh_mm_ss", timestamp())}"
   ami_description = "Ubuntu 24.04 LTS AMI for CSYE6225 webapp"
   instance_type   = var.instance_type
-  source_ami      = data.amazon-ami.ubuntu.id # Dynamic AMI lookup!
+  source_ami      = data.amazon-ami.ubuntu.id
   ssh_username    = var.ssh_username
   ami_users       = var.ami_users
 
@@ -77,11 +76,11 @@ build {
 
   # Update system packages
   provisioner "shell" {
-  inline = [
-    "sudo chmod +x /tmp/setup.sh",
-    "sudo PACKER_BUILD=true APP_SOURCE=/tmp/app.zip /tmp/setup.sh"  
-  ]
-}
+    inline = [
+      "sudo apt-get update",
+      "sudo apt-get upgrade -y -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confold'"
+    ]
+  }
 
   # Copy application artifact
   provisioner "file" {
@@ -95,11 +94,11 @@ build {
     destination = "/tmp/setup.sh"
   }
 
-  # Run setup script
+  # Run setup script with PACKER_BUILD flag
   provisioner "shell" {
     inline = [
       "sudo chmod +x /tmp/setup.sh",
-      "sudo APP_SOURCE=/tmp/app.zip /tmp/setup.sh"
+      "sudo PACKER_BUILD=true APP_SOURCE=/tmp/app.zip /tmp/setup.sh"
     ]
   }
 
