@@ -82,10 +82,13 @@ jobs:
           MYSQL_PASSWORD=${{ secrets.MYSQL_PASSWORD }}
           DATABASE_URL=mysql+pymysql://${{ secrets.MYSQL_USER }}:${{ secrets.MYSQL_PASSWORD }}@127.0.0.1:3306/webapp_test_db
           FLASK_ENV=testing
+          TESTING=true          
           FLASK_DEBUG=True
           FLASK_PORT=8080
           SECRET_KEY=${{ secrets.SECRET_KEY }}
           BCRYPT_LOG_ROUNDS=4
+          S3_BUCKET_NAME=test-bucket
+          AWS_REGION=us-east-1
           EOF
       
       - name: Run integration tests

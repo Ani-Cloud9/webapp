@@ -77,6 +77,9 @@ build {
 
   # Update system packages
   provisioner "shell" {
+    environment_vars = [
+    "PACKER_BUILD=true"
+    ]
     inline = [
       "sudo apt-get update",
       "sudo apt-get upgrade -y -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confold'"
