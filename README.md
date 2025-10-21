@@ -30,7 +30,7 @@ Backend web application with RESTful API endpoints for user account management a
 
 ## Build Instructions
 
-### Step 1: Repository Setup
+### Step 1: Repository
 ```bash
 # Clone your forked repository (use SSH)
 git clone git@github.com:yourusername/webapp.git
