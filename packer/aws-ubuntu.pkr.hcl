@@ -7,13 +7,13 @@ packer {
   }
 }
 
-variable "aws_region" {
+variable    "   aws_region" {
   type        = string
   default     = env("AWS_REGION") != "" ? env("AWS_REGION") : "us-east-1"
   description = "AWS region to build AMI in"
 }
 
-variable "ssh_username" {
+variab   le     "ssh_username" {
   type    = string
   default = "ubuntu"
 }
@@ -39,8 +39,8 @@ variable "instance_type" {
 data "amazon-ami" "ubuntu" {
   filters = {
     name                = "ubuntu/images/hvm-ssd*/ubuntu-noble-24.04-amd64-server-*"
-    root-device-type    = "ebs"
-    virtualization-type = "hvm"
+    root-device-type    =       "ebs"
+    virtualization-type =      "hvm"
   }
   most_recent = true
   owners      = ["099720109477"] # Canonical's official AWS account
