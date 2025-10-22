@@ -103,7 +103,7 @@ jobs:
       run: |
         set -o pipefail   # ensures failure propagates even with `tee`
         pytest tests/ -v --junitxml=test-results.xml 2>&1 | tee test.log
-      continue-on-error: false   # ensures failure stops workflow
+      continue-on-error: false  
 
     - name: Publish test results
       uses: EnricoMi/publish-unit-test-result-action@v2

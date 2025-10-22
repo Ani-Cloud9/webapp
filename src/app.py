@@ -5,7 +5,8 @@ from models import init_app, db
 from models.user import User
 from models.product import Product
 from models.health_check import HealthCheck  
-
+from models.image import Image
+from routes.image_routes import register_image_routes
 
 load_dotenv()
 
@@ -61,6 +62,8 @@ def create_app():
     
     register_user_routes(app)
     register_product_routes(app)
+    register_image_routes(app)
+
 
     @app.errorhandler(500)
     def internal_server_error(e):
