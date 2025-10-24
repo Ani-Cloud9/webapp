@@ -1,4 +1,6 @@
 import os
+import logging
+from logging.handlers import RotatingFileHandler
 from flask import Flask, jsonify, request
 from dotenv import load_dotenv
 from models import init_app, db
@@ -11,7 +13,43 @@ from routes.image_routes import register_image_routes
 load_dotenv()
 
 def create_app():
-    app=Flask(__name__)
+    app = Flask(__name__)
+
+    # ============ Configure Logging ============
+    # Create logs directory
+    log_dir = '/opt/csye6225/logs'
+    if not os.path.exists(log_dir):
+        os.makedirs(log_dir, exist_ok=True)
+    
+    # Set up rotating file handler
+    log_file = os.path.join(log_dir, 'application.log')
+    handler = RotatingFileHandler(
+        log_file,
+        maxBytes=10485760,  # 10MB
+        backupCount=5
+    )
+    
+    # Set log format
+    formatter = logging.Formatter(
+        '%(asctime)s %(levelname)s: %(message)s [%(pathname)s:%(lineno)d]'
+    )
+    handler.setFormatter(formatter)
+    handler.setLevel(logging.INFO)
+    
+    # Add handler to app logger
+    app.logger.addHandler(handler)
+    app.logger.setLevel(logging.INFO)
+    
+    # Also log to console for local development
+    console_handler = logging.StreamHandler()
+    console_handler.setFormatter(formatter)
+    console_handler.setLevel(logging.INFO)
+    app.logger.addHandler(console_handler)
+    
+    app.logger.info('=' * 50)
+    app.logger.info('CSYE6225 Application Starting...')
+    app.logger.info('=' * 50)
+    # ===============================================
 
     app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL')
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
@@ -22,11 +60,11 @@ def create_app():
     with app.app_context():
         try:
             db.create_all()
-            print("Database tables created successfully!")
+            app.logger.info("Database tables created successfully!")
             test_result = db.session.execute(db.text("SELECT 1")).fetchone()
-            print("Database connectivity verified!")
+            app.logger.info("Database connectivity verified!")
         except Exception as e:
-            print(f"Database setup failed: {e}")
+            app.logger.error(f"Database setup failed: {str(e)}", exc_info=True)
             raise e
     
     @app.before_request
@@ -43,6 +81,7 @@ def create_app():
         method = request.method
 
         if path in allowed_methods and method not in allowed_methods[path]:
+            app.logger.warning(f"Method {method} not allowed for path {path}")
             return '', 405
         
         user_id_pattern = re.match(r'^/v1/user/(\d+)$', path)
@@ -64,13 +103,14 @@ def create_app():
     register_product_routes(app)
     register_image_routes(app)
 
-
     @app.errorhandler(500)
     def internal_server_error(e):
+        app.logger.error(f"Internal server error: {str(e)}", exc_info=True)
         return jsonify({'error': 'Internal server error'}), 500
     
     @app.errorhandler(404)
     def not_found(e):
+        app.logger.warning(f"Resource not found: {request.path}")
         return jsonify({'error': 'Resource not found'}), 404
     
     @app.route('/healthz', methods=['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS'])
@@ -87,17 +127,16 @@ def create_app():
             db.session.commit()
             return '', 200, {'Cache-Control': 'no-cache'}
         except Exception as e:
+            app.logger.error(f"Health check failed: {str(e)}")
             db.session.rollback()
             return '', 503
-
     
+    app.logger.info('Application initialized successfully')
     return app
-
 
 
 if __name__ == '__main__':
     app = create_app()
     port = int(os.getenv('FLASK_PORT', 8080))
+    app.logger.info(f'Starting Flask server on port {port}')
     app.run(debug=True, host='0.0.0.0', port=port)
-
-

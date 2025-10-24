@@ -3,6 +3,7 @@ import os
 import uuid
 from botocore.exceptions import ClientError, NoCredentialsError
 from flask import current_app
+from utils.metrics import track_s3_operation
 
 class S3Service:
     def __init__(self):
@@ -29,6 +30,7 @@ class S3Service:
                 region_name=os.getenv('AWS_REGION', 'us-east-1')
             )
     
+    @track_s3_operation('upload')
     def upload_file(self, file_content, user_id, product_id, filename):
         """Upload file to S3 and return the S3 key."""
         s3_key = f"users/{user_id}/products/{product_id}/{uuid.uuid4()}_{filename}"
@@ -53,6 +55,7 @@ class S3Service:
         except (NoCredentialsError, ClientError) as e:
             raise Exception(f"S3 upload failed: {str(e)}")
     
+    @track_s3_operation('delete')
     def delete_file(self, s3_key):
         """Delete file from S3."""
         if self.test_mode:

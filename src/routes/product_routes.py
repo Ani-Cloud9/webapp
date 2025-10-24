@@ -3,11 +3,14 @@ from models.product import Product
 from models import db
 from middleware.auth import require_auth
 from utils.error_handlers import handle_database_error, validate_json_request
+from utils.metrics import track_api_metrics
+
 
 def register_product_routes(app):
     
     @app.route('/v1/product', methods=['POST'])
     @require_auth
+    @track_api_metrics('api.product.create')  
     @validate_json_request(['name', 'description', 'sku', 'manufacturer', 'quantity'])
     @handle_database_error
     def create_product():
@@ -32,6 +35,7 @@ def register_product_routes(app):
             return jsonify({'error': str(e)}), 400
     
     @app.route('/v1/product/<int:product_id>', methods=['GET'])
+    @track_api_metrics('api.product.get')  
     @handle_database_error
     def get_product(product_id):
         product = Product.query.get(product_id)
@@ -42,6 +46,7 @@ def register_product_routes(app):
     
     @app.route('/v1/product/<int:product_id>', methods=['PUT'])
     @require_auth
+    @track_api_metrics('api.product.update.full') 
     @validate_json_request(['name', 'description', 'sku', 'manufacturer', 'quantity'])
     @handle_database_error
     def update_product_full(product_id):
@@ -67,6 +72,7 @@ def register_product_routes(app):
     
     @app.route('/v1/product/<int:product_id>', methods=['PATCH'])
     @require_auth
+    @track_api_metrics('api.product.update.partial')  
     @validate_json_request()
     @handle_database_error
     def update_product_partial(product_id):
@@ -91,6 +97,7 @@ def register_product_routes(app):
     
     @app.route('/v1/product/<int:product_id>', methods=['DELETE'])
     @require_auth
+    @track_api_metrics('api.product.delete') 
     @handle_database_error
     def delete_product(product_id):
         product = Product.query.get(product_id)
