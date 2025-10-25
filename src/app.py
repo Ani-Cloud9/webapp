@@ -1,6 +1,6 @@
 import os
 import logging
-from logging.handlers import RotatingFileHandler
+import sys
 from flask import Flask, jsonify, request
 from dotenv import load_dotenv
 from models import init_app, db
@@ -15,41 +15,38 @@ load_dotenv()
 def create_app():
     app = Flask(__name__)
 
-    # ============ Configure Logging ============
-    # Create logs directory
-    log_dir = '/opt/csye6225/logs'
-    if not os.path.exists(log_dir):
-        os.makedirs(log_dir, exist_ok=True)
+    # ============ CORRECTED: Configure Logging ============
+    # Remove default Flask handlers
+    app.logger.handlers.clear()
     
-    # Set up rotating file handler
-    log_file = os.path.join(log_dir, 'application.log')
-    handler = RotatingFileHandler(
-        log_file,
-        maxBytes=10485760,  # 10MB
-        backupCount=5
-    )
-    
-    # Set log format
+    # Set up formatter
     formatter = logging.Formatter(
         '%(asctime)s %(levelname)s: %(message)s [%(pathname)s:%(lineno)d]'
     )
-    handler.setFormatter(formatter)
-    handler.setLevel(logging.INFO)
     
-    # Add handler to app logger
-    app.logger.addHandler(handler)
+    # Handler for INFO and WARNING → stdout → app.log
+    info_handler = logging.StreamHandler(sys.stdout)
+    info_handler.setLevel(logging.INFO)
+    info_handler.setFormatter(formatter)
+    info_handler.addFilter(lambda record: record.levelno < logging.ERROR)
+    
+    # Handler for ERROR and CRITICAL → stderr → error.log
+    error_handler = logging.StreamHandler(sys.stderr)
+    error_handler.setLevel(logging.ERROR)
+    error_handler.setFormatter(formatter)
+    
+    # Add handlers to app logger
+    app.logger.addHandler(info_handler)
+    app.logger.addHandler(error_handler)
     app.logger.setLevel(logging.INFO)
     
-    # Also log to console for local development
-    console_handler = logging.StreamHandler()
-    console_handler.setFormatter(formatter)
-    console_handler.setLevel(logging.INFO)
-    app.logger.addHandler(console_handler)
+    # Prevent propagation to avoid duplicate logs
+    app.logger.propagate = False
     
     app.logger.info('=' * 50)
     app.logger.info('CSYE6225 Application Starting...')
     app.logger.info('=' * 50)
-    # ===============================================
+    # ====================================================
 
     app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL')
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
