@@ -6,8 +6,7 @@ from models import db
 from middleware.auth import require_auth
 from utils.error_handlers import handle_database_error
 from utils.s3_service import S3Service
-from utils.metrics import track_api_metrics, track_s3_operation
-
+from utils.metrics import track_api_metrics
 
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg'}
 
@@ -16,7 +15,7 @@ def register_image_routes(app):
     
     @app.route('/v1/product/<int:product_id>/image', methods=['POST'])
     @require_auth
-    @track_api_metrics('api.image.upload')  
+    @track_api_metrics('api.image.upload')
     @handle_database_error
     def upload_image(product_id):
         current_app.logger.info(f"Upload image request for product {product_id}")
@@ -100,6 +99,7 @@ def register_image_routes(app):
             return jsonify({'error': 'Image does not belong to this product'}), 400
         
         s3_key = image.s3_bucket_path
+        
         db.session.delete(image)
         db.session.commit()
         
@@ -107,6 +107,5 @@ def register_image_routes(app):
             s3_service.delete_file(s3_key)
         except Exception as e:
             current_app.logger.error(f"S3 deletion failed: {str(e)}")
-            # Image already deleted from DB, so continue
         
         return '', 204

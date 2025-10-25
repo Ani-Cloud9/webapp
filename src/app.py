@@ -15,7 +15,7 @@ load_dotenv()
 def create_app():
     app = Flask(__name__)
 
-    # ============ CORRECTED: Configure Logging ============
+    # ============ Configure Logging ============
     # Remove default Flask handlers
     app.logger.handlers.clear()
     
@@ -46,7 +46,7 @@ def create_app():
     app.logger.info('=' * 50)
     app.logger.info('CSYE6225 Application Starting...')
     app.logger.info('=' * 50)
-    # ====================================================
+    # ==========================================
 
     app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL')
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
@@ -122,6 +122,7 @@ def create_app():
             check = HealthCheck()
             db.session.add(check)
             db.session.commit()
+            
             return '', 200, {'Cache-Control': 'no-cache'}
         except Exception as e:
             app.logger.error(f"Health check failed: {str(e)}")

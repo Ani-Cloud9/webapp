@@ -2,7 +2,6 @@ import statsd
 import time
 from functools import wraps
 from flask import current_app, request
-import os
 
 # Initialize StatsD client
 stats_client = statsd.StatsClient(
@@ -50,34 +49,6 @@ def track_api_metrics(endpoint_name):
                     f"API Error: {endpoint_name} - {str(e)}",
                     exc_info=True
                 )
-                raise
-                
-        return decorated_function
-    return decorator
-
-
-def track_database_query(operation_name):
-    """
-    Track database query timing
-    
-    Usage:
-        @track_database_query('user.create')
-        def create_user_in_db():
-            ...
-    """
-    def decorator(f):
-        @wraps(f)
-        def decorated_function(*args, **kwargs):
-            start_time = time.time()
-            
-            try:
-                result = f(*args, **kwargs)
-                duration_ms = (time.time() - start_time) * 1000
-                stats_client.timing(f'db.{operation_name}.duration', duration_ms)
-                return result
-                
-            except Exception as e:
-                stats_client.incr(f'db.{operation_name}.error')
                 raise
                 
         return decorated_function
