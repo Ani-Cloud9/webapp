@@ -150,7 +150,7 @@ webapp/
 - **Merge to Main**: Tests → Build app.zip → Build custom AMI → Share with demo account
 
 
-## Key Dependencies
+## Key-Dependencies
 ```
 Flask==3.0.0
 Flask-SQLAlchemy==3.1.1
