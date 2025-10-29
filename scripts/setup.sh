@@ -99,6 +99,7 @@ create_systemd_service() {
 [Unit]
 Description=CSYE6225 Cloud-Native Web Application
 After=network.target
+ConditionPathExists=${APP_DIR}/.env
 
 [Service]
 Type=simple
