@@ -24,11 +24,11 @@ def create_app():
         '%(asctime)s %(levelname)s: %(message)s [%(pathname)s:%(lineno)d]'
     )
     
-    # Handler for INFO and WARNING → stdout → app.log
+    # Handler for INFO and WARNING AND ERROR→ stdout → app.log
     info_handler = logging.StreamHandler(sys.stdout)
     info_handler.setLevel(logging.INFO)
     info_handler.setFormatter(formatter)
-    info_handler.addFilter(lambda record: record.levelno < logging.ERROR)
+    #info_handler.addFilter(lambda record: record.levelno < logging.ERROR)
     
     # Handler for ERROR and CRITICAL → stderr → error.log
     error_handler = logging.StreamHandler(sys.stderr)
