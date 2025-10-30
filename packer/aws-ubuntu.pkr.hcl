@@ -94,6 +94,25 @@ build {
     destination = "/tmp/setup.sh"
   }
 
+  # Copy CloudWatch configuration
+  provisioner "file" {
+    source      = "cloudwatch-config.json"
+    destination = "/tmp/cloudwatch-config.json"
+  }
+
+  # Install CloudWatch Agent
+  provisioner "shell" {
+    inline = [
+      "echo 'Installing CloudWatch Agent...'",
+      "wget -q https://s3.amazonaws.com/amazoncloudwatch-agent/ubuntu/amd64/latest/amazon-cloudwatch-agent.deb",
+      "sudo dpkg -i amazon-cloudwatch-agent.deb",
+      "sudo mkdir -p /opt/aws/amazon-cloudwatch-agent/etc/",
+      "sudo mv /tmp/cloudwatch-config.json /opt/aws/amazon-cloudwatch-agent/etc/cloudwatch-config.json",
+      "rm -f amazon-cloudwatch-agent.deb",
+      "echo 'CloudWatch Agent installed successfully'"
+    ]
+  }
+
   # Run setup script with PACKER_BUILD flag
   provisioner "shell" {
     inline = [
