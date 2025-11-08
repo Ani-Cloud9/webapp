@@ -41,6 +41,11 @@ def require_auth(f):
             current_app.logger.warning(f"Auth failed: Invalid credentials for user '{username}' - Path: {request.path}")
             return jsonify({'error': 'Invalid credentials'}), 401
         
+        # Check if user is verified
+        if not user.email_verified:
+            current_app.logger.warning(f"Auth failed: User not verified - Email: {username}")
+            return jsonify({'error': 'Email not verified. Check your email for verification link.'}), 403
+
         current_app.logger.info(f"Auth successful: User '{username}' - Path: {request.path}")
         g.current_user = user
         return f(*args, **kwargs)
