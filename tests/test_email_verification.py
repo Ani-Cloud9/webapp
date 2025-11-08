@@ -2,6 +2,15 @@ import base64
 from datetime import datetime, timezone, timedelta
 from unittest.mock import patch, Mock
 from models import db
+import pytest
+
+@pytest.fixture(autouse=True)
+def enable_verification(app):
+    """Enable email verification checks for these tests."""
+    original = app.config.get('TESTING')
+    app.config['TESTING'] = False
+    yield
+    app.config['TESTING'] = original
 
 def create_auth_header(email, password):
     credentials = base64.b64encode(f"{email}:{password}".encode()).decode()
