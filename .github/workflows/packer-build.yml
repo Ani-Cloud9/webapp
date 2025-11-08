@@ -1,6 +1,9 @@
 name: Build Custom AMI
 
 on:
+  push:
+    branches:
+      - '**'
   pull_request:
     branches:
       - main
@@ -17,7 +20,6 @@ env:
 
 jobs:
   integration-tests:
-    if: github.event.pull_request.merged == true
     name: Run Integration Tests
     runs-on: ubuntu-latest
     
@@ -103,7 +105,6 @@ jobs:
           files: test-results.xml
 
   build-ami:
-    if: github.event.pull_request.merged == true
     name: Build Custom AMI
     needs: integration-tests
     runs-on: ubuntu-latest
