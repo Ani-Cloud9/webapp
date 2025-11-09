@@ -141,11 +141,17 @@ jobs:
         id: lt
         run: |
           LT_ID=$(aws ec2 describe-launch-templates \
-            --filters "Name=tag:Environment,Values=${{ secrets.ENVIRONMENT }}" \
-            --query 'LaunchTemplates[0].LaunchTemplateId' \
-            --output text)
+          --filters "Name=launch-template-name,Values=csye6225-${{ secrets.ENVIRONMENT }}-lt-*" \
+          --query 'LaunchTemplates[0].LaunchTemplateId' \
+          --output text)
+    
+          if [ "$LT_ID" == "None" ] || [ -z "$LT_ID" ]; then
+          echo "Launch template not found"
+          exit 1
+          fi
+    
           echo "lt_id=$LT_ID" >> $GITHUB_OUTPUT
-      
+          echo "Found Launch Template: $LT_ID"
       - name: Create Launch Template version
         if: steps.check.outputs.exists == 'true'
         run: |
