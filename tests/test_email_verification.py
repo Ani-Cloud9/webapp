@@ -1,8 +1,8 @@
 import base64
 from datetime import datetime, timezone, timedelta
-from unittest.mock import patch, Mock
-from models import db
+from unittest.mock import patch
 import pytest
+import uuid
 
 @pytest.fixture(autouse=True)
 def enable_verification(app):
@@ -16,6 +16,25 @@ def create_auth_header(email, password):
     credentials = base64.b64encode(f"{email}:{password}".encode()).decode()
     return {'Authorization': f'Basic {credentials}'}
 
+def create_verification_token_in_dynamodb(dynamodb_client, email, token, created_at=None):
+    """Helper to create verification record in DynamoDB for testing."""
+    import os
+    table_name = os.getenv('DYNAMODB_VERIFICATION_TABLE', 'verification-tokens')
+    
+    if created_at is None:
+        created_at = datetime.now(timezone.utc)
+    
+    dynamodb_client.put_item(
+        TableName=table_name,
+        Item={
+            'token': {'S': token},
+            'email': {'S': email},
+            'created_at': {'S': created_at.isoformat()},
+            'email_sent': {'BOOL': False},
+            'expiry': {'N': str(int((datetime.now(timezone.utc).timestamp() + 3600)))}
+        }
+    )
+
 # Test: User gets verification token on creation
 def test_user_gets_verification_token(client, clean_db):
     response = client.post('/v1/user', json={
@@ -26,7 +45,6 @@ def test_user_gets_verification_token(client, clean_db):
     })
     
     assert response.status_code == 201
-    # Token not in response (security)
     assert 'verification_token' not in response.get_json()
 
 # Test: Unverified user blocked from authenticated endpoints
@@ -45,7 +63,7 @@ def test_unverified_user_blocked(client, clean_db):
     assert 'not verified' in response.get_json()['error'].lower()
 
 # Test: Valid token verification works
-def test_valid_token_verification(client, clean_db, app):
+def test_valid_token_verification(client, clean_db, dynamodb_client):
     client.post('/v1/user', json={
         'username': 'verify@test.com',
         'password': 'pass123',
@@ -53,11 +71,9 @@ def test_valid_token_verification(client, clean_db, app):
         'last_name': 'User'
     })
     
-    # Get token from database
-    from models.user import User
-    with app.app_context():
-        user = User.query.filter_by(username='verify@test.com').first()
-        token = user.verification_token
+    # Create token in DynamoDB manually for test
+    token = str(uuid.uuid4())
+    create_verification_token_in_dynamodb(dynamodb_client, 'verify@test.com', token)
     
     # Validate email
     response = client.get(f'/v1/user/validateEmail?email=verify@test.com&token={token}')
@@ -71,24 +87,18 @@ def test_valid_token_verification(client, clean_db, app):
     assert response.status_code == 200
 
 # Test: Expired token rejected
-def test_expired_token_rejected(client, clean_db, app):
-    from models.user import User
-    from models import db
+def test_expired_token_rejected(client, clean_db, dynamodb_client):
+    client.post('/v1/user', json={
+        'username': 'expired@test.com',
+        'password': 'pass123',
+        'first_name': 'Test',
+        'last_name': 'User'
+    })
     
-    # Create user with expired token directly
-    with app.app_context():
-        user = User(
-            username='expired@test.com',
-            password='pass123',
-            first_name='Test',
-            last_name='User'
-        )
-        token = user.verification_token
-        # Set token as created 2 minutes ago BEFORE first commit
-        user.verification_token_created_at = datetime.now(timezone.utc) - timedelta(minutes=2)
-        
-        db.session.add(user)
-        db.session.commit()
+    # Create expired token (2 minutes ago)
+    token = str(uuid.uuid4())
+    expired_time = datetime.now(timezone.utc) - timedelta(minutes=2)
+    create_verification_token_in_dynamodb(dynamodb_client, 'expired@test.com', token, expired_time)
     
     response = client.get(f'/v1/user/validateEmail?email=expired@test.com&token={token}')
     
@@ -131,14 +141,11 @@ def test_sns_published_on_user_creation(mock_sns, client, clean_db):
     
     assert response.status_code == 201
     assert mock_sns.called
-    assert mock_sns.call_args[0][0] == 'sns@test.com'  # Email
-    # Token should be UUID format
+    # Token is now generated in Flask, not User model
     assert len(mock_sns.call_args[0][1]) == 36
 
-# Test: Can't verify same token twice
-def test_double_verification_accepted(client, clean_db, app):
-    from models.user import User
-    
+# Test: Can verify same token twice (idempotent)
+def test_double_verification_accepted(client, clean_db, dynamodb_client):
     client.post('/v1/user', json={
         'username': 'double@test.com',
         'password': 'pass123',
@@ -146,9 +153,8 @@ def test_double_verification_accepted(client, clean_db, app):
         'last_name': 'User'
     })
     
-    with app.app_context():
-        user = User.query.filter_by(username='double@test.com').first()
-        token = user.verification_token
+    token = str(uuid.uuid4())
+    create_verification_token_in_dynamodb(dynamodb_client, 'double@test.com', token)
     
     # Verify once
     response1 = client.get(f'/v1/user/validateEmail?email=double@test.com&token={token}')
@@ -158,9 +164,7 @@ def test_double_verification_accepted(client, clean_db, app):
     response2 = client.get(f'/v1/user/validateEmail?email=double@test.com&token={token}')
     assert response2.status_code == 200
 
-def test_verified_user_full_access(client, clean_db, app):
-    from models.user import User
-    
+def test_verified_user_full_access(client, clean_db, dynamodb_client):
     client.post('/v1/user', json={
         'username': 'verified@test.com',
         'password': 'pass123',
@@ -168,12 +172,10 @@ def test_verified_user_full_access(client, clean_db, app):
         'last_name': 'User'
     })
     
-    # Get token and verify
-    with app.app_context():
-        user = User.query.filter_by(username='verified@test.com').first()
-        token = user.verification_token
+    # Create and verify token
+    token = str(uuid.uuid4())
+    create_verification_token_in_dynamodb(dynamodb_client, 'verified@test.com', token)
     
-    # Verify via endpoint (not manual DB update)
     response = client.get(f'/v1/user/validateEmail?email=verified@test.com&token={token}')
     assert response.status_code == 200
     

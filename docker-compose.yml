@@ -20,5 +20,12 @@ services:
       retries: 10
     restart: unless-stopped
 
+  dynamodb-local:
+    image: amazon/dynamodb-local
+    container_name: webapp-dynamodb
+    ports:
+      - "8000:8000"
+    command: "-jar DynamoDBLocal.jar -inMemory -sharedDb"
+
 volumes:
   webapp_mysql_data:

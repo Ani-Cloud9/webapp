@@ -99,6 +99,8 @@ jobs:
         S3_BUCKET_NAME=test-bucket
         AWS_REGION=us-east-1
         SNS_TOPIC_ARN=arn:aws:sns:us-east-1:000000000000:test-topic 
+        DYNAMODB_VERIFICATION_TABLE=verification-tokens-test
+        DYNAMODB_ENDPOINT_URL=http://localhost:8000
         EOF
     
     - name: Run integration tests

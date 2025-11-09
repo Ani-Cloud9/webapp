@@ -2,6 +2,7 @@ import pytest
 import os
 import sys
 import pymysql
+import boto3
 from dotenv import load_dotenv
 from unittest.mock import Mock, patch
 
@@ -15,6 +16,32 @@ load_dotenv('.env.test', override=True)
 
 from app import create_app
 from models import db
+
+@pytest.fixture(scope='session', autouse=True)
+def ensure_dynamodb_table():
+    """Create DynamoDB table if it doesn't exist."""
+    import boto3
+    
+    client = boto3.client('dynamodb',
+                         endpoint_url='http://localhost:8000',
+                         region_name='us-east-1',
+                         aws_access_key_id='dummy',
+                         aws_secret_access_key='dummy')
+    
+    table_name = 'verification-tokens-test'
+    
+    try:
+        client.describe_table(TableName=table_name)
+        print(f"Table {table_name} already exists")
+    except:
+        # Create table
+        client.create_table(
+            TableName=table_name,
+            KeySchema=[{'AttributeName': 'token', 'KeyType': 'HASH'}],
+            AttributeDefinitions=[{'AttributeName': 'token', 'AttributeType': 'S'}],
+            BillingMode='PAY_PER_REQUEST'
+        )
+        print(f"Created DynamoDB table: {table_name}")
 
 @pytest.fixture(scope='session', autouse=True)
 def ensure_test_database():
@@ -73,9 +100,21 @@ def s3_mock():
         mock_s3_class.return_value = mock_s3_instance
         yield mock_s3_instance
 
+@pytest.fixture(scope='function')
+def dynamodb_client():
+    """Provide DynamoDB client for local testing (no credentials needed)."""
+    import boto3
+    
+    # Use local DynamoDB with dummy credentials
+    return boto3.client('dynamodb',
+                       endpoint_url='http://localhost:8000',
+                       region_name='us-east-1',
+                       aws_access_key_id='dummy',
+                       aws_secret_access_key='dummy')
+
 @pytest.fixture(scope='function', autouse=True)
-def clean_db(app):
-    """Clean database before each test."""
+def clean_db(app, dynamodb_client):
+    """Clean database AND DynamoDB before each test."""
     with app.app_context():
         db.session.execute(db.text('SET FOREIGN_KEY_CHECKS = 0'))
         db.session.execute(db.text('TRUNCATE TABLE images'))
@@ -84,4 +123,17 @@ def clean_db(app):
         db.session.execute(db.text('TRUNCATE TABLE users'))
         db.session.execute(db.text('SET FOREIGN_KEY_CHECKS = 1'))
         db.session.commit()
+    
+    # Clean DynamoDB table
+    table_name = os.getenv('DYNAMODB_VERIFICATION_TABLE', 'verification-tokens')
+    try:
+        scan = dynamodb_client.scan(TableName=table_name)
+        for item in scan.get('Items', []):
+            dynamodb_client.delete_item(
+                TableName=table_name,
+                Key={'token': item['token']}
+            )
+    except:
+        pass  # Table might not exist in test
+    
     yield
