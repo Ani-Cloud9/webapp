@@ -136,22 +136,23 @@ jobs:
             echo "No ASG found - skipping deployment"
           fi
       
-      - name: Get Launch Template
+      - name: Get Launch Template from ASG
         if: steps.check.outputs.exists == 'true'
         id: lt
         run: |
-          LT_ID=$(aws ec2 describe-launch-templates \
-          --filters "Name=launch-template-name,Values=csye6225-${{ secrets.ENVIRONMENT }}-lt-*" \
-          --query 'LaunchTemplates[0].LaunchTemplateId' \
+          LT_ID=$(aws autoscaling describe-auto-scaling-groups \
+          --auto-scaling-group-names csye6225_asg \
+          --query 'AutoScalingGroups[0].LaunchTemplate.LaunchTemplateId' \
           --output text)
     
           if [ "$LT_ID" == "None" ] || [ -z "$LT_ID" ]; then
-          echo "Launch template not found"
+          echo "No launch template attached to ASG"
           exit 1
           fi
     
           echo "lt_id=$LT_ID" >> $GITHUB_OUTPUT
-          echo "Found Launch Template: $LT_ID"
+          echo "Launch Template: $LT_ID"
+
       - name: Create Launch Template version
         if: steps.check.outputs.exists == 'true'
         run: |
