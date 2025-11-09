@@ -99,22 +99,23 @@ jobs:
         run: packer init .
       
       - name: Build AMI (DEV)
+        id: packer
         working-directory: packer
         run: |
           packer build \
             -var "aws_region=${{ secrets.AWS_REGION }}" \
             -var "ami_users=[\"${{ secrets.AWS_DEMO_ACCOUNT_ID }}\"]" \
-            aws-ubuntu.pkr.hcl
-      
-      - name: Get AMI ID
-        id: ami
-        run: |
-          AMI_ID=$(aws ec2 describe-images --owners self \
-            --filters "Name=name,Values=csye6225-*" \
-            --query 'Images|sort_by(@,&CreationDate)[-1].ImageId' \
-            --output text)
+            aws-ubuntu.pkr.hcl | tee packer-output.txt
+          
+          # Extract AMI ID from Packer output
+          AMI_ID=$(grep 'ami-' packer-output.txt | tail -1 | grep -oP 'ami-[a-z0-9]+')
           echo "ami_id=$AMI_ID" >> $GITHUB_OUTPUT
-          echo "AMI: $AMI_ID"
+          echo "Built AMI: $AMI_ID"
+      
+      - name: Wait for AMI to be available
+        run: |
+          aws ec2 wait image-available --image-ids ${{ steps.packer.outputs.ami_id }}
+          echo "AMI ready: ${{ steps.packer.outputs.ami_id }}"
       
       # === DEPLOY TO DEMO (Production) ===
       - name: Configure AWS (DEPLOY TARGET)
@@ -151,7 +152,7 @@ jobs:
           aws ec2 create-launch-template-version \
             --launch-template-id ${{ steps.lt.outputs.lt_id }} \
             --source-version '$Latest' \
-            --launch-template-data "{\"ImageId\":\"${{ steps.ami.outputs.ami_id }}\"}"
+            --launch-template-data "{\"ImageId\":\"${{ steps.packer.outputs.ami_id }}\"}"
       
       - name: Start instance refresh
         if: steps.check.outputs.exists == 'true'
