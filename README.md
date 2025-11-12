@@ -74,7 +74,7 @@ Builds Debian AMI with Python, Flask app, CloudWatch agent, and systemd service.
 
 **Auth:** Basic Authentication (email:password)
 
-## Features
+## Application Features
 
 - User registration with email verification (SNS → Lambda → SendGrid)
 - BCrypt password hashing
