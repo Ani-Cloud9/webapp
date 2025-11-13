@@ -26,8 +26,20 @@ update_system() {
 
 install_base_utilities() {
     log "Installing base utilities..."
-    DEBIAN_FRONTEND=noninteractive apt-get install -y curl wget unzip rsync ca-certificates >> "$LOG_FILE" 2>&1
+    DEBIAN_FRONTEND=noninteractive apt-get install -y curl wget unzip rsync ca-certificates jq chrony >> "$LOG_FILE" 2>&1
+    systemctl enable chrony
     log "Base utilities installed"
+}
+
+install_aws_cli() {
+    log "Installing AWS CLI v2..."
+    cd /tmp
+    curl -s "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
+    unzip -q awscliv2.zip >> "$LOG_FILE" 2>&1
+    ./aws/install >> "$LOG_FILE" 2>&1
+    rm -rf aws awscliv2.zip
+    aws --version >> "$LOG_FILE" 2>&1
+    log "AWS CLI installed"
 }
 
 install_python() {
@@ -130,6 +142,7 @@ main() {
     check_root
     update_system
     install_base_utilities
+    install_aws_cli
     install_python
     create_app_user
     deploy_application
