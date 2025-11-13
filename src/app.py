@@ -71,7 +71,8 @@ def create_app():
         allowed_methods = {
             '/healthz': ['GET'],
             '/v1/user': ['POST'],
-            '/v1/user/self': ['GET', 'PUT']
+            '/v1/user/self': ['GET', 'PUT'],
+            '/v1/user/validateEmail': ['GET']
         }
         
         path = request.path

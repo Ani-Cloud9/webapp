@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from email_validator import validate_email, EmailNotValidError
+import uuid
 from . import db, bcrypt
 
 class User(db.Model):
@@ -13,13 +14,14 @@ class User(db.Model):
     account_created = db.Column(db.TIMESTAMP, nullable=False, default=lambda: datetime.now(timezone.utc))
     account_updated = db.Column(db.TIMESTAMP, nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
     
+    email_verified = db.Column(db.Boolean, nullable=False, default=False)
+    
     products = db.relationship('Product', backref='owner', lazy=True, cascade='all, delete-orphan')
     
     def __init__(self, username, password, first_name, last_name):
         if not username or not password or not first_name or not last_name:
             raise ValueError("All fields are required")
         
-            
         if len(first_name.strip()) == 0 or len(last_name.strip()) == 0:
             raise ValueError("First name and last name cannot be empty")
         
@@ -34,6 +36,7 @@ class User(db.Model):
         self.last_name = last_name.strip()
         self.account_created = datetime.now(timezone.utc)
         self.account_updated = datetime.now(timezone.utc)
+        self.email_verified = False
     
     def check_password(self, password):
         return bcrypt.check_password_hash(self.password_hash, password)
