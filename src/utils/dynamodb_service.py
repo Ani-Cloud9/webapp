@@ -31,7 +31,7 @@ class DynamoDBService:
                     'email': {'S': email},
                     'created_at': {'S': datetime.now(timezone.utc).isoformat()},
                     'email_sent': {'BOOL': False},
-                    'expiry': {'N': str(int(datetime.now(timezone.utc).timestamp() + 3600))}  # 1hr TTL
+                    'expiry': {'N': str(int(datetime.now(timezone.utc).timestamp() + 14400))}  # 4hr TTL
                 }
             )
             current_app.logger.info(f"DynamoDB verification record created for {email}")
