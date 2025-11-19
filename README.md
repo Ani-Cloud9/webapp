@@ -66,8 +66,8 @@ ssl_certificate_arn = "arn:aws:acm:us-east-1:ACCOUNT_ID:certificate/CERT_ID"
 
 **Trigger:** Merge PR to `main`
 
-**Workflow:**
-1. Run unit tests
+**Workflow:**  
+1. Run unit   tests
 2. Validate Packer template
 3. Build AMI in DEV account
 4. Share AMI with DEMO account
